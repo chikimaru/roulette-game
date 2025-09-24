@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ルーレットゲーム</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        #gameCanvas {
+            border: 5px solid #333;
+            border-radius: 50%;
+            margin: 20px 0;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+        }
+
+        .controls {
+            margin: 20px 0;
+        }
+
+        .prediction-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        .prediction-btn {
+            width: 50px;
+            height: 50px;
+            border: 3px solid #333;
+            border-radius: 50%;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f0f0f0;
+        }
+
+        .prediction-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .prediction-btn.selected {
+            background: #ffeb3b;
+            border-color: #ff9800;
+            transform: scale(1.1);
+        }
+
+        .spin-controls {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 10px 0;
+        }
+
+        #spinBtn, #stopBtn {
+            padding: 15px 30px;
+            font-size: 20px;
+            font-weight: bold;
+            border: none;
+            border-radius: 25px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        #spinBtn {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+        }
+
+        #spinBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255,107,107,0.4);
+        }
+
+        #spinBtn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        #stopBtn {
+            background: linear-gradient(45deg, #e74c3c, #c0392b);
+        }
+
+        #stopBtn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(231,76,60,0.4);
+        }
+
+        #stopBtn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .info-item {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px solid #dee2e6;
+        }
+
+        .result-display {
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 10px;
+            font-size: 20px;
+            font-weight: bold;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .result-win {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #c3e6cb;
+            animation: celebrate 0.6s ease-in-out;
+        }
+
+        .result-lose {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #f5c6cb;
+        }
+
+        .result-spinning {
+            background: #fff3cd;
+            color: #856404;
+            border: 2px solid #ffeaa7;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes celebrate {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎰 ルーレットゲーム</h1>
+
+        <div class="game-info">
+            <div class="info-item">
+                <div>得点: <span id="score">0</span></div>
+            </div>
+            <div class="info-item">
+                <div>予想: <span id="prediction">未選択</span></div>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+        <div class="controls">
+            <div>予想する数字を選択してください:</div>
+            <div class="prediction-buttons">
+                <button class="prediction-btn" data-number="1">1</button>
+                <button class="prediction-btn" data-number="2">2</button>
+                <button class="prediction-btn" data-number="3">3</button>
+                <button class="prediction-btn" data-number="4">4</button>
+                <button class="prediction-btn" data-number="5">5</button>
+                <button class="prediction-btn" data-number="6">6</button>
+                <button class="prediction-btn" data-number="7">7</button>
+                <button class="prediction-btn" data-number="8">8</button>
+            </div>
+
+            <div class="spin-controls">
+                <button id="spinBtn">スピン開始！</button>
+                <button id="stopBtn" disabled>ストップ！</button>
+            </div>
+        </div>
+
+        <div id="resultDisplay" class="result-display">
+            数字を選択してスピンボタンを押してください
+        </div>
+    </div>
+
+    <script>
+        class RouletteGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.centerX = this.canvas.width / 2;
+                this.centerY = this.canvas.height / 2;
+                this.radius = 180;
+
+                this.sections = 8;
+                this.sectionAngle = (2 * Math.PI) / this.sections;
+                this.colors = [
+                    '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
+                    '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F'
+                ];
+
+                this.currentRotation = 0;
+                this.isSpinning = false;
+                this.selectedNumber = null;
+                this.score = 0;
+                this.shouldStop = false;
+                this.animationId = null;
+
+                this.spinBtn = document.getElementById('spinBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.predictionBtns = document.querySelectorAll('.prediction-btn');
+                this.scoreDisplay = document.getElementById('score');
+                this.predictionDisplay = document.getElementById('prediction');
+                this.resultDisplay = document.getElementById('resultDisplay');
+
+                this.setupEventListeners();
+                this.drawRoulette();
+            }
+
+            setupEventListeners() {
+                this.predictionBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.selectNumber(parseInt(btn.dataset.number));
+                    });
+                });
+
+                this.spinBtn.addEventListener('click', () => {
+                    this.spin();
+                });
+
+                this.stopBtn.addEventListener('click', () => {
+                    this.stopSpin();
+                });
+            }
+
+            selectNumber(number) {
+                if (this.isSpinning) return;
+
+                this.selectedNumber = number;
+                this.predictionDisplay.textContent = number;
+
+                this.predictionBtns.forEach(btn => {
+                    btn.classList.remove('selected');
+                    if (parseInt(btn.dataset.number) === number) {
+                        btn.classList.add('selected');
+                    }
+                });
+
+                this.resultDisplay.textContent = `数字 ${number} を選択しました。スピン開始！`;
+                this.resultDisplay.className = 'result-display';
+            }
+
+            drawRoulette() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                this.ctx.save();
+                this.ctx.translate(this.centerX, this.centerY);
+                this.ctx.rotate(this.currentRotation);
+
+                for (let i = 0; i < this.sections; i++) {
+                    const startAngle = i * this.sectionAngle;
+                    const endAngle = startAngle + this.sectionAngle;
+
+                    this.ctx.beginPath();
+                    this.ctx.arc(0, 0, this.radius, startAngle, endAngle);
+                    this.ctx.lineTo(0, 0);
+                    this.ctx.closePath();
+
+                    this.ctx.fillStyle = this.colors[i];
+                    this.ctx.fill();
+                    this.ctx.strokeStyle = '#333';
+                    this.ctx.lineWidth = 3;
+                    this.ctx.stroke();
+
+                    const textAngle = startAngle + this.sectionAngle / 2;
+                    const textX = Math.cos(textAngle) * (this.radius * 0.7);
+                    const textY = Math.sin(textAngle) * (this.radius * 0.7);
+
+                    this.ctx.save();
+                    this.ctx.translate(textX, textY);
+                    this.ctx.rotate(textAngle + Math.PI / 2);
+                    this.ctx.fillStyle = '#333';
+                    this.ctx.font = 'bold 24px Arial';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillText((i + 1).toString(), 0, 0);
+                    this.ctx.restore();
+                }
+
+                this.ctx.restore();
+
+                this.drawPointer();
+                this.drawCenter();
+            }
+
+            drawPointer() {
+                this.ctx.save();
+                this.ctx.translate(this.centerX, this.centerY - this.radius - 10);
+
+                this.ctx.beginPath();
+                this.ctx.moveTo(0, 20);
+                this.ctx.lineTo(-15, 0);
+                this.ctx.lineTo(15, 0);
+                this.ctx.closePath();
+
+                this.ctx.fillStyle = '#FF0000';
+                this.ctx.fill();
+                this.ctx.strokeStyle = '#CC0000';
+                this.ctx.lineWidth = 2;
+                this.ctx.stroke();
+
+                this.ctx.restore();
+            }
+
+            drawCenter() {
+                this.ctx.beginPath();
+                this.ctx.arc(this.centerX, this.centerY, 30, 0, 2 * Math.PI);
+                this.ctx.fillStyle = '#333';
+                this.ctx.fill();
+                this.ctx.strokeStyle = '#000';
+                this.ctx.lineWidth = 3;
+                this.ctx.stroke();
+
+                this.ctx.fillStyle = '#fff';
+                this.ctx.font = 'bold 12px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+                this.ctx.fillText('SPIN', this.centerX, this.centerY);
+            }
+
+            spin() {
+                if (this.isSpinning || this.selectedNumber === null) {
+                    if (this.selectedNumber === null) {
+                        this.resultDisplay.textContent = '数字を選択してください！';
+                        this.resultDisplay.className = 'result-display';
+                    }
+                    return;
+                }
+
+                this.isSpinning = true;
+                this.shouldStop = false;
+                this.spinBtn.disabled = true;
+                this.stopBtn.disabled = false;
+                this.resultDisplay.textContent = 'スピン中...';
+                this.resultDisplay.className = 'result-display result-spinning';
+
+                const spinDuration = 3000;
+                const spinRevolutions = 5 + Math.random() * 3;
+                const targetRotation = this.currentRotation + (spinRevolutions * 2 * Math.PI);
+                const startTime = Date.now();
+                const startRotation = this.currentRotation;
+
+                const animate = () => {
+                    if (this.shouldStop) {
+                        this.handleSpinComplete();
+                        return;
+                    }
+
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / spinDuration, 1);
+
+                    const easeOut = 1 - Math.pow(1 - progress, 3);
+                    this.currentRotation = startRotation + (targetRotation - startRotation) * easeOut;
+
+                    this.drawRoulette();
+
+                    if (progress < 1) {
+                        this.animationId = requestAnimationFrame(animate);
+                    } else {
+                        this.handleSpinComplete();
+                    }
+                };
+
+                animate();
+            }
+
+            handleSpinComplete() {
+                const normalizedRotation = (this.currentRotation % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+                const pointerAngle = (2 * Math.PI - normalizedRotation + Math.PI / 2) % (2 * Math.PI);
+                const resultSection = Math.floor(pointerAngle / this.sectionAngle);
+                const resultNumber = resultSection + 1;
+
+                const isWin = resultNumber === this.selectedNumber;
+
+                if (isWin) {
+                    this.score += 10;
+                    this.resultDisplay.textContent = `🎉 当たり！ 結果: ${resultNumber} (+10点)`;
+                    this.resultDisplay.className = 'result-display result-win';
+                } else {
+                    this.score -= 1;
+                    this.resultDisplay.textContent = `😢 外れ... 結果: ${resultNumber} (-1点)`;
+                    this.resultDisplay.className = 'result-display result-lose';
+                }
+
+                this.scoreDisplay.textContent = this.score;
+                this.isSpinning = false;
+                this.spinBtn.disabled = false;
+                this.stopBtn.disabled = true;
+
+                this.predictionBtns.forEach(btn => btn.classList.remove('selected'));
+                this.selectedNumber = null;
+                this.predictionDisplay.textContent = '未選択';
+            }
+
+            stopSpin() {
+                if (!this.isSpinning) return;
+                this.shouldStop = true;
+            }
+        }
+
+        const game = new RouletteGame();
+    </script>
+</body>
+</html>
